@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+src-tauri/target/
+
+# Build outputs
+dist/
+build/
+*.app
+*.dmg
+*.msi
+*.exe
+*.deb
+*.AppImage
+*.snap
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Test captures
+test_capture/
+*.png
+
+# Rust
+Cargo.lock
