@@ -1,4 +1,4 @@
-use crate::{ai, capture, config, ocr};
+use crate::{ai, capture, config, ocr, window_manager};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindowBuilder, WebviewUrl};
 
@@ -22,41 +22,7 @@ pub struct TestConnectionResult {
     pub message: String,
 }
 
-const OVERLAY_LABEL: &str = "overlay";
-
-fn get_or_create_overlay(app_handle: &AppHandle) -> Result<tauri::WebviewWindow, String> {
-    if let Some(window) = app_handle.get_webview_window(OVERLAY_LABEL) {
-        Ok(window)
-    } else {
-        let monitor = app_handle.primary_monitor().map_err(|e| e.to_string())?.ok_or("No primary monitor")?;
-        let size = monitor.size();
-        let scale = monitor.scale_factor();
-
-        let width = 400.0;
-        let height = 600.0;
-        let x = (size.width as f64 / scale) - width - 20.0;
-        let y = 20.0;
-
-        let window = WebviewWindowBuilder::new(
-            app_handle,
-            OVERLAY_LABEL,
-            WebviewUrl::App("/overlay".into()),
-        )
-        .title("Hindsight Overlay")
-        .inner_size(width, height)
-        .position(x, y)
-        .decorations(false)
-        .transparent(true)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .visible(false)
-        .resizable(false)
-        .focused(false)
-        .build()
-        .map_err(|e| e.to_string())?;
-        Ok(window)
-    }
-}
+const MAIN_WINDOW_LABEL: &str = "main";
 
 /// Capture screen, run OCR, and analyze with AI
 #[tauri::command]
@@ -174,6 +140,8 @@ pub fn save_config(api_key: String, model: String) -> Result<(), String> {
         model,
         click_through: false,
         opacity: 0.95,
+        window_x: None,
+        window_y: None,
     };
     config::save_config(&cfg).map_err(|e| e.to_string())
 }
@@ -196,16 +164,10 @@ pub fn load_prompts() -> Result<config::PromptTemplates, String> {
     config::load_prompts().map_err(|e| e.to_string())
 }
 
-/// Move overlay window
+/// Move main window
 #[tauri::command]
-pub fn move_overlay_window(app_handle: AppHandle, x: f64, y: f64) -> Result<(), String> {
-    if let Some(window) = app_handle.get_webview_window(OVERLAY_LABEL) {
-        window.set_position(tauri::Position::Physical(tauri::PhysicalPosition { 
-            x: x as i32, 
-            y: y as i32 
-        })).map_err(|e| e.to_string())?;
-    }
-    Ok(())
+pub fn move_window(app_handle: AppHandle, x: f64, y: f64) -> Result<(), String> {
+    window_manager::move_window(&app_handle, x, y).map_err(|e| e.to_string())
 }
 
 /// Copy text to clipboard (frontend should use navigator.clipboard.writeText)
@@ -214,25 +176,30 @@ pub fn copy_to_clipboard(_text: String) -> Result<(), String> {
     Ok(())
 }
 
-/// Toggle overlay visibility
+/// Toggle main window visibility
 #[tauri::command]
-pub fn toggle_overlay_visibility(app_handle: AppHandle) -> Result<bool, String> {
-    let window = get_or_create_overlay(&app_handle)?;
-    let visible = window.is_visible().map_err(|e| e.to_string())?;
-    if visible {
-        window.hide().map_err(|e| e.to_string())?;
-    } else {
-        window.show().map_err(|e| e.to_string())?;
-    }
-    Ok(!visible)
+pub fn toggle_window_visibility(app_handle: AppHandle) -> Result<bool, String> {
+    window_manager::toggle_main_window(&app_handle).map_err(|e| e.to_string())
 }
 
-/// Get overlay state
+/// Get main window state
 #[tauri::command]
-pub fn get_overlay_state(app_handle: AppHandle) -> Result<bool, String> {
-    if let Some(window) = app_handle.get_webview_window(OVERLAY_LABEL) {
+pub fn get_window_state(app_handle: AppHandle) -> Result<bool, String> {
+    if let Some(window) = app_handle.get_webview_window("main") {
         window.is_visible().map_err(|e| e.to_string())
     } else {
         Ok(false)
     }
+}
+
+/// Show main window
+#[tauri::command]
+pub fn show_window(app_handle: AppHandle) -> Result<(), String> {
+    window_manager::show_main_window(&app_handle).map_err(|e| e.to_string())
+}
+
+/// Hide main window
+#[tauri::command]
+pub fn hide_window(app_handle: AppHandle) -> Result<(), String> {
+    window_manager::hide_main_window(&app_handle).map_err(|e| e.to_string())
 }

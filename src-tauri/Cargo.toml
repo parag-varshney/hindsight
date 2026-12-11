@@ -1,18 +1,19 @@
 [package]
 name = "hindsight"
 version = "0.1.0"
-description = "AI Interview Assistant - Invisible overlay for screen sharing"
+description = "AI Interview Assistant - Compact desktop utility for interview assistance"
 edition = "2021"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = ["tray-icon"] }
+tauri = { version = "2", features = ["tray-icon", "macos-private-api"] }
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-store = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-clipboard-manager = "2"
+tauri-plugin-single-instance = "2"
 
 # Async runtime
 tokio = { version = "1", features = ["full"] }
@@ -40,6 +41,12 @@ screenshots = "0.8"
 # Logging
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-appender = "0.2"
+
+# IPC for background CLI
+tokio-util = { version = "0.7", features = ["codec"] }
+tokio-stream = "0.1"
+futures-util = "0.3"
 
 # Platform-specific (macOS)
 #[cfg(target_os = "macos")]
@@ -61,3 +68,4 @@ windows = { version = "0.58", features = [
     "Win32_Graphics_Gdi",
     "Win32_UI_Accessibility",
 ] }
+

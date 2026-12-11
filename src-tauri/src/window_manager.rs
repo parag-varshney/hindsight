@@ -1,39 +1,42 @@
-use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder, Position, PhysicalPosition};
 use std::os::raw::c_void;
 
-static OVERLAY_WINDOW_LABEL: &str = "overlay";
+static MAIN_WINDOW_LABEL: &str = "main";
 
-/// Initialize the window manager and create the overlay window
+/// Initialize the window manager
 pub fn init(app_handle: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     eprintln!("[WINDOW_MANAGER] init called");
     
-    // Get or create the overlay window
-    let window = if let Some(window) = app_handle.get_webview_window(OVERLAY_WINDOW_LABEL) {
-        eprintln!("[WINDOW_MANAGER] Overlay window already exists, applying invisibility...");
+    // Get or create the main window
+    let window = if let Some(window) = app_handle.get_webview_window(MAIN_WINDOW_LABEL) {
+        eprintln!("[WINDOW_MANAGER] Main window already exists, applying standard style...");
         window
     } else {
-        eprintln!("[WINDOW_MANAGER] Creating overlay window...");
-        let window = create_overlay_window(app_handle)?;
-        eprintln!("[WINDOW_MANAGER] Overlay window created");
+        eprintln!("[WINDOW_MANAGER] Creating main window...");
+        let window = create_main_window(app_handle)?;
+        eprintln!("[WINDOW_MANAGER] Main window created");
         window
     };
     
-    // Apply platform-specific invisibility (do this every time, not just on creation)
-    eprintln!("[WINDOW_MANAGER] Applying platform invisibility...");
-    apply_platform_invisibility(&window)?;
-    eprintln!("[WINDOW_MANAGER] Platform invisibility applied");
+    // Apply platform-specific standard style
+    eprintln!("[WINDOW_MANAGER] Applying platform standard style...");
+    apply_platform_style(&window)?;
+    eprintln!("[WINDOW_MANAGER] Platform standard style applied");
+    
+    // Load and restore saved window position
+    restore_window_position(&window)?;
     
     Ok(())
 }
 
-/// Create the invisible overlay window
-fn create_overlay_window(app_handle: &AppHandle) -> Result<WebviewWindow, Box<dyn std::error::Error>> {
+/// Create the main compact window
+fn create_main_window(app_handle: &AppHandle) -> Result<tauri::WebviewWindow, Box<dyn std::error::Error>> {
     // Get primary monitor size for initial positioning
     let monitor = app_handle.primary_monitor()?.ok_or("No primary monitor")?;
     let size = monitor.size();
     let scale = monitor.scale_factor();
 
-    let width = 400.0;
+    let width = 420.0;
     let height = 600.0;
     let x = (size.width as f64 / scale) - width - 20.0;
     let y = 20.0;
@@ -41,40 +44,38 @@ fn create_overlay_window(app_handle: &AppHandle) -> Result<WebviewWindow, Box<dy
     // Create window with Tauri
     let window = WebviewWindowBuilder::new(
         app_handle,
-        OVERLAY_WINDOW_LABEL,
-        tauri::WebviewUrl::App("/overlay".into()),
+        MAIN_WINDOW_LABEL,
+        tauri::WebviewUrl::App("/".into()),
     )
-    .title("Hindsight Overlay")
+    .title("Hindsight")
     .inner_size(width, height)
     .position(x, y)
-    .decorations(false)
-    .transparent(true)
-    .always_on_top(true)
-    .skip_taskbar(true)
-    .visible(false) // Start hidden
+    .decorations(true)
+    .transparent(false)
+    .always_on_top(false)
+    .skip_taskbar(false)
+    .visible(false) // Start hidden for background mode
     .resizable(false)
-    .focused(false)
+    .focused(true)
     .build()?;
 
     Ok(window)
 }
 
-/// Apply platform-specific window invisibility settings
-fn apply_platform_invisibility(window: &WebviewWindow) -> Result<(), Box<dyn std::error::Error>> {
+/// Apply platform-specific standard window style
+fn apply_platform_style(window: &tauri::WebviewWindow) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "macos")]
     {
-        use crate::platform::macos::window_invisibility::{make_window_invisible, ns_window_from_raw};
+        use crate::platform::macos::window_invisibility::{apply_standard_window_style, ns_window_from_raw};
 
-        // Get the NSWindow from the Tauri window
-        // In Tauri v2, ns_window() returns Result<*mut c_void>
         match window.ns_window() {
             Ok(ns_window_ptr) => {
                 eprintln!("[DEBUG] Got NSWindow pointer: {:p}", ns_window_ptr);
                 if !ns_window_ptr.is_null() {
                     if let Some(ns_window) = ns_window_from_raw(ns_window_ptr) {
                         eprintln!("[DEBUG] Successfully created Retained<NSWindow>");
-                        make_window_invisible(&ns_window);
-                        eprintln!("[DEBUG] Applied macOS invisibility settings");
+                        apply_standard_window_style(&ns_window);
+                        eprintln!("[DEBUG] Applied macOS standard window style");
                     } else {
                         eprintln!("[ERROR] Failed to create Retained<NSWindow> from pointer");
                     }
@@ -90,69 +91,118 @@ fn apply_platform_invisibility(window: &WebviewWindow) -> Result<(), Box<dyn std
 
     #[cfg(target_os = "windows")]
     {
-        use crate::platform::windows::window_invisibility::make_window_invisible;
-        use windows::Win32::Foundation::HWND;
+        use crate::platform::windows::window_invisibility::apply_standard_window_style;
 
         if let Ok(hwnd) = window.hwnd() {
-            // Tauri v2 returns Result<HWND>
             if hwnd.0 != 0 {
-                make_window_invisible(hwnd)?;
+                apply_standard_window_style(hwnd)?;
             }
         }
     }
 
     #[cfg(target_os = "linux")]
     {
-        // Linux handled via Tauri config (Wayland/X11 properties)
+        // Linux handled via Tauri config
     }
 
     Ok(())
 }
 
-/// Get the overlay window
-pub fn get_overlay_window(app_handle: &AppHandle) -> Option<WebviewWindow> {
-    app_handle.get_webview_window(OVERLAY_WINDOW_LABEL)
+/// Get the main window
+pub fn get_main_window(app_handle: &AppHandle) -> Option<tauri::WebviewWindow> {
+    app_handle.get_webview_window(MAIN_WINDOW_LABEL)
 }
 
-/// Show the overlay window
-pub fn show_overlay(app_handle: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
-    if let Some(window) = get_overlay_window(app_handle) {
+/// Show the main window
+pub fn show_main_window(app_handle: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+    if let Some(window) = get_main_window(app_handle) {
         window.show()?;
         window.set_focus()?;
+        save_window_position(&window)?;
     }
     Ok(())
 }
 
-/// Hide the overlay window
-pub fn hide_overlay(app_handle: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
-    if let Some(window) = get_overlay_window(app_handle) {
+/// Hide the main window
+pub fn hide_main_window(app_handle: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+    if let Some(window) = get_main_window(app_handle) {
         window.hide()?;
+        save_window_position(&window)?;
     }
     Ok(())
 }
 
-/// Toggle overlay visibility
-pub fn toggle_overlay(app_handle: &AppHandle) -> Result<bool, Box<dyn std::error::Error>> {
-    if let Some(window) = get_overlay_window(app_handle) {
+/// Toggle main window visibility
+pub fn toggle_main_window(app_handle: &AppHandle) -> Result<bool, Box<dyn std::error::Error>> {
+    if let Some(window) = get_main_window(app_handle) {
         let visible = window.is_visible()?;
         if visible {
             window.hide()?;
         } else {
             window.show()?;
+            window.set_focus()?;
         }
+        save_window_position(&window)?;
         Ok(!visible)
     } else {
-        create_overlay_window(app_handle)?;
+        // Create window if it doesn't exist
+        let window = create_main_window(app_handle)?;
+        apply_platform_style(&window)?;
+        window.show()?;
+        window.set_focus()?;
+        save_window_position(&window)?;
         Ok(true)
     }
 }
 
-/// Move overlay window
-pub fn move_overlay(app_handle: &AppHandle, x: f64, y: f64) -> Result<(), Box<dyn std::error::Error>> {
-    if let Some(window) = get_overlay_window(app_handle) {
-        window.set_position(tauri::Position::Physical(tauri::PhysicalPosition { 
+/// Move window to position
+pub fn move_window(app_handle: &AppHandle, x: f64, y: f64) -> Result<(), Box<dyn std::error::Error>> {
+    if let Some(window) = get_main_window(app_handle) {
+        window.set_position(Position::Physical(PhysicalPosition { 
             x: x as i32, 
             y: y as i32 
+        }))?;
+        save_window_position(&window)?;
+    }
+    Ok(())
+}
+
+/// Save window position to config
+fn save_window_position(window: &tauri::WebviewWindow) -> Result<(), Box<dyn std::error::Error>> {
+    let position = window.outer_position()?;
+    let monitor = window.current_monitor()?.ok_or("No monitor")?;
+    let scale = monitor.scale_factor();
+    
+    // Save logical position (independent of scale factor)
+    let logical_x = position.x as f64 / scale;
+    let logical_y = position.y as f64 / scale;
+    
+    crate::config::save_window_position(logical_x, logical_y)?;
+    Ok(())
+}
+
+/// Restore window position from config
+fn restore_window_position(window: &tauri::WebviewWindow) -> Result<(), Box<dyn std::error::Error>> {
+    if let Some((x, y)) = crate::config::load_window_position()? {
+        let monitor = window.current_monitor()?.ok_or("No monitor")?;
+        let scale = monitor.scale_factor();
+        
+        let physical_x = (x * scale) as i32;
+        let physical_y = (y * scale) as i32;
+        
+        // Ensure window is within screen bounds
+        let monitor_size = monitor.size();
+        let window_size = window.outer_size()?;
+        
+        let max_x = monitor_size.width as i32 - window_size.width as i32;
+        let max_y = monitor_size.height as i32 - window_size.height as i32;
+        
+        let clamped_x = physical_x.clamp(0, max_x);
+        let clamped_y = physical_y.clamp(0, max_y);
+        
+        window.set_position(Position::Physical(PhysicalPosition { 
+            x: clamped_x, 
+            y: clamped_y 
         }))?;
     }
     Ok(())
@@ -164,7 +214,7 @@ pub fn set_click_through(app_handle: &AppHandle, enabled: bool) -> Result<(), Bo
     {
         use crate::platform::macos::window_invisibility::{set_click_through as mac_set_click_through, ns_window_from_raw};
 
-        if let Some(window) = get_overlay_window(app_handle) {
+        if let Some(window) = get_main_window(app_handle) {
             if let Ok(ns_window_ptr) = window.ns_window() {
                 if !ns_window_ptr.is_null() {
                     if let Some(ns_window) = ns_window_from_raw(ns_window_ptr) {
@@ -180,7 +230,7 @@ pub fn set_click_through(app_handle: &AppHandle, enabled: bool) -> Result<(), Bo
         use crate::platform::windows::window_invisibility::set_click_through as win_set_click_through;
         use windows::Win32::Foundation::HWND;
 
-        if let Some(window) = get_overlay_window(app_handle) {
+        if let Some(window) = get_main_window(app_handle) {
             if let Ok(hwnd) = window.hwnd() {
                 if hwnd.0 != 0 {
                     win_set_click_through(hwnd, enabled)?;
@@ -189,5 +239,13 @@ pub fn set_click_through(app_handle: &AppHandle, enabled: bool) -> Result<(), Bo
         }
     }
 
+    Ok(())
+}
+
+/// Set always-on-top state
+pub fn set_always_on_top(app_handle: &AppHandle, enabled: bool) -> Result<(), Box<dyn std::error::Error>> {
+    if let Some(window) = get_main_window(app_handle) {
+        window.set_always_on_top(enabled)?;
+    }
     Ok(())
 }

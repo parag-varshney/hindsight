@@ -1,4 +1,4 @@
-// Platform-specific window invisibility implementations
+// Platform-specific window management implementations
 
 #[cfg(target_os = "macos")]
 pub mod macos {
@@ -30,12 +30,7 @@ pub use linux::window_invisibility::*;
 pub mod fallback {
     use std::error::Error;
 
-    pub fn create_invisible_overlay_window(
-        _x: f64,
-        _y: f64,
-        _width: f64,
-        _height: f64,
-    ) -> Result<u32, Box<dyn Error>> {
+    pub fn apply_standard_window_style(_window_id: u32) -> Result<(), Box<dyn Error>> {
         Err("Unsupported platform".into())
     }
 

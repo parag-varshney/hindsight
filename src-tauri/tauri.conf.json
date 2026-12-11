@@ -12,44 +12,28 @@
     "windows": [
       {
         "label": "main",
-        "title": "Hindsight - AI Interview Assistant",
-        "width": 800,
+        "title": "Hindsight",
+        "width": 420,
         "height": 600,
-        "minWidth": 600,
-        "minHeight": 500,
-        "resizable": true,
-        "fullscreen": false,
-        "center": true,
-        "visible": true,
-        "decorations": true,
-        "transparent": false,
-        "alwaysOnTop": false,
-        "skipTaskbar": false
-      },
-      {
-        "label": "overlay",
-        "title": "Hindsight Overlay",
-        "url": "/overlay",
-        "width": 400,
-        "height": 600,
-        "minWidth": 400,
+        "minWidth": 420,
         "minHeight": 600,
-        "maxWidth": 400,
+        "maxWidth": 420,
         "maxHeight": 600,
         "resizable": false,
         "fullscreen": false,
-        "center": false,
+        "center": true,
         "visible": false,
-        "decorations": false,
-        "transparent": true,
-        "alwaysOnTop": true,
-        "skipTaskbar": true,
-        "focus": false
+        "decorations": true,
+        "transparent": false,
+        "alwaysOnTop": false,
+        "skipTaskbar": false,
+        "focus": true
       }
     ],
     "security": {
       "csp": "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.openai.com https://api.anthropic.com; font-src 'self' data:"
-    }
+    },
+    "macOSPrivateApi": true
   },
   "bundle": {
     "active": true,
@@ -66,16 +50,23 @@
       "exceptionDomain": "",
       "frameworks": [],
       "providerShortName": "com.paragvarshney",
-      "signingIdentity": "-"
+      "signingIdentity": "-",
+      "infoPlist": "Info.plist"
     },
     "windows": {
       "certificateThumbprint": null,
       "digestAlgorithm": "sha256",
-      "timestampUrl": ""
+      "timestampUrl": "",
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
+      }
     },
     "linux": {
       "deb": {
         "depends": ["libwebkit2gtk-4.1-0", "libayatana-appindicator3-1", "librsvg2-2"]
+      },
+      "appimage": {
+        "bundleMediaFramework": false
       }
     }
   }

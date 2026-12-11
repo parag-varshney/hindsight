@@ -25,19 +25,21 @@ export const useStore = create<ConfigState>()(
   )
 )
 
+interface HistoryEntry {
+  id: string
+  mode: 'mcq' | 'dsa' | 'behavioral'
+  question: string
+  answer: string
+  timestamp: number
+}
+
 interface OverlayState {
   isVisible: boolean
   currentAnswer: string | null
-  history: Array<{
-    id: string
-    mode: 'mcq' | 'dsa' | 'behavioral'
-    question: string
-    answer: string
-    timestamp: number
-  }>
+  history: HistoryEntry[]
   setVisible: (visible: boolean) => void
   setAnswer: (answer: string | null) => void
-  addToHistory: (entry: OverlayState['history'][0]) => void
+  addToHistory: (entry: HistoryEntry) => void
   clearHistory: () => void
 }
 

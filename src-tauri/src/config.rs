@@ -19,6 +19,10 @@ pub struct AppConfig {
     pub click_through: bool,
     #[serde(default)]
     pub opacity: f32,
+    #[serde(default)]
+    pub window_x: Option<f64>,
+    #[serde(default)]
+    pub window_y: Option<f64>,
 }
 
 fn default_model() -> String {
@@ -118,4 +122,21 @@ pub fn decrypt_api_key(encrypted: &str, passphrase: &str) -> Result<String, Box<
         std::io::Read::read_to_end(&mut reader, &mut decrypted)?;
     }
     Ok(String::from_utf8(decrypted)?)
+}
+
+/// Save window position
+pub fn save_window_position(x: f64, y: f64) -> Result<(), Box<dyn std::error::Error>> {
+    let mut config = load_config()?;
+    config.window_x = Some(x);
+    config.window_y = Some(y);
+    save_config(&config)
+}
+
+/// Load window position
+pub fn load_window_position() -> Result<Option<(f64, f64)>, Box<dyn std::error::Error>> {
+    let config = load_config()?;
+    match (config.window_x, config.window_y) {
+        (Some(x), Some(y)) => Ok(Some((x, y))),
+        _ => Ok(None),
+    }
 }
